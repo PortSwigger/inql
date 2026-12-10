@@ -1,7 +1,7 @@
 <p>This extension is designed to assist in your GraphQL security testing efforts. It simplifies the identification of
   vulnerabilities within GraphQL endpoints by offering intuitive tools for schema analysis, query generation, and
   vulnerability detection. The main tool provided is a customizable scanner that analyzes a GraphQL endpoint or a local
-  introspection schema file. It generates all possible queries and mutations, presenting them in an organized view for
+  introspection schema file. It generates all possible queries, mutations, and subscriptions, presenting them in an organized view for
   thorough analysis. Scanner results can be sent to Burp's Repeater or Intruder tools for further testing.</p>
 
 <h2>Features</h2>
@@ -10,7 +10,14 @@
     auto-generates queries, mutations, and subscriptions, offering customizable scan options, including query depth,
     indentation, and points of interest analysis for detecting vulnerabilities. It also supports circular reference
     detection, enhanced Burp integration, and custom headers per domain for more precise testing.</li>
-  <li><strong>Batch Queries:</strong> Run batch GraphQL attacks to test for rate limit bypasses and DoS vectors.</li>
+  <li><strong>Batch Queries:</strong> Run alias and array batching attacks with Intruder-style attack modes and
+    multiple payload sources, to test for rate limit bypasses and DoS vectors.</li>
+  <li><strong>Attack Vector Scanner:</strong> Check an endpoint for common GraphQL issues, such as introspection
+    exposure, field suggestions, batching, depth and complexity limits, and GET-based queries and mutations.</li>
+  <li><strong>Schema Reconstruction:</strong> Rebuild a schema from Burp's HTTP history when introspection is
+    disabled.</li>
+  <li><strong>Endpoint Discovery:</strong> Identify GraphQL endpoints and development consoles such as GraphiQL and
+    GraphQL Voyager.</li>
   <li><strong>GraphQL Tab in Burp Message Editor:</strong> Visualize and modify GraphQL payloads directly within Burp's
     native HTTP message editor.</li>
   <li><strong>Schema Visualization:</strong> Send analyzed schemas to GraphiQL or GraphQL Voyager servers for enhanced
@@ -32,4 +39,5 @@
     further analysis.</li>
   <li><strong>Custom Headers:</strong> You have the ability to set custom headers per domain, with the domain list
     auto-populated from observed traffic.</li>
+  <li><strong>Settings:</strong> A custom settings tab gives you finer control over scan behaviour.</li>
 </ul>

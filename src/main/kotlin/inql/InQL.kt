@@ -3,17 +3,24 @@ package inql
 import burp.Burp
 import burp.api.montoya.persistence.PersistedObject
 import inql.attacker.Attacker
+import inql.attackvector.AttackVectorScanner
 import inql.fingerprinter.Fingerprinter
 import inql.externaltools.ExternalToolsService
+import inql.history.HistoryTracker
+import inql.savestate.LoadsDataFromProject
 import inql.savestate.SavesAndLoadData
 import inql.savestate.SavesDataToProject
 import inql.scanner.Scanner
 import inql.ui.InQLTabbedPane
 import inql.ui.SendToInqlHandler
 import inql.ui.StyledPayloadEditor
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import java.awt.Component
 import javax.swing.JTabbedPane
+
+object InQLHolder {
+    lateinit var instance: InQL
+}
 
 class InQL : InQLTabbedPane(), SavesAndLoadData {
 
@@ -24,8 +31,10 @@ class InQL : InQLTabbedPane(), SavesAndLoadData {
     val scanner = Scanner(this)
     val attacker = Attacker(this)
     val fingerprinter = Fingerprinter(this)
+    val attackVectorScanner = AttackVectorScanner(this)
 
     init {
+        InQLHolder.instance = this
         Burp.Montoya.logging().raiseInfoEvent("InQL Started")
 
         val logLevel = config.getString("logging.level") ?: "DEBUG"
@@ -35,11 +44,12 @@ class InQL : InQLTabbedPane(), SavesAndLoadData {
         Burp.Montoya.userInterface().registerHttpRequestEditorProvider(StyledPayloadEditor.getProvider(this))
 
         // Register Burp Scanner Checks
-        Burp.Montoya.scanner().registerScanCheck(BurpScannerCheck())
+        BurpScannerCheck.register(Burp.Montoya.scanner())
 
         this.addTab("Scanner", this.scanner)
         this.addTab("Batch Queries", this.attacker)
         this.addTab("Engine Fingerprinting", this.fingerprinter)
+        this.addTab("Attack Vector Scanner", this.attackVectorScanner)
 
         // Register the extension main tab
         Burp.Montoya.userInterface().registerSuiteTab("InQL", this)
@@ -50,8 +60,18 @@ class InQL : InQLTabbedPane(), SavesAndLoadData {
         // Reload data from the project file
         if (!this.dataPresentInProjectFile()) {
             this.saveToProjectFile(false) // initialize main object
+            if (this.historyTrackingEnabled()) {
+                HistoryTracker.start(this)
+            }
         } else {
-            this.loadFromProjectFileAsync()
+            LoadsDataFromProject.coroutineScope.launch {
+                this@InQL.loadFromProjectFile()
+                // Re-read the setting: the user may have toggled it while the project was loading.
+                // HistoryTracker.start() is a no-op if the extension was unloaded in the meantime.
+                if (this@InQL.historyTrackingEnabled()) {
+                    HistoryTracker.start(this@InQL)
+                }
+            }
         }
 
         // Initialize ExternalToolsService to make it ready to spawn the webserver and register the interceptor when they are needed
@@ -64,11 +84,18 @@ class InQL : InQLTabbedPane(), SavesAndLoadData {
         if (this.config.getBoolean("proxy.highlight_enabled") == true) {
             ProxyRequestHighlighter.start()
         }
+
     }
 
-    fun unload() = runBlocking {
+    private fun historyTrackingEnabled() = this.config.getBoolean("history.tracking_enabled") == true
+
+    fun unload() {
         ProxyRequestHighlighter.stop()
+        HistoryTracker.shutdown()
         scanner.stop()
+        attacker.stop()
+        fingerprinter.stop()
+        attackVectorScanner.stop()
     }
 
     fun getAvailableProfileId(name: String): String {
@@ -123,7 +150,9 @@ class InQL : InQLTabbedPane(), SavesAndLoadData {
 
     fun focusTab(tab: Component) {
         (this.parent as JTabbedPane).selectedComponent = this
-        this.tabbedPane.selectedComponent = tab
+        if (this.tabbedPane.indexOfComponent(tab) >= 0) {
+            this.tabbedPane.selectedComponent = tab
+        }
     }
 
     override val saveStateKey: String
